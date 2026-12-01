@@ -1,17 +1,19 @@
 use std::collections::HashMap;
 
 fn parse_input(input_str: &str) -> impl Iterator<Item = i32> {
-    input_str.split_whitespace()
-    .map(|num_str| num_str.parse::<i32>().unwrap_or_else(|_| panic!("Unknown number {}", num_str)))
+    input_str.split_whitespace().map(|num_str| {
+        num_str
+            .parse::<i32>()
+            .unwrap_or_else(|_| panic!("Unknown number {}", num_str))
+    })
 }
 
 fn sorted_ids(input_str: &str) -> Vec<(i32, i32)> {
     let mut counts = HashMap::new();
     for i in parse_input(&input_str) {
-        counts.entry(i).and_modify(|c| *c += 1)
-            .or_insert(1);
+        counts.entry(i).and_modify(|c| *c += 1).or_insert(1);
     }
-    
+
     let mut ids: Vec<(i32, i32)> = counts.into_iter().collect();
     ids.sort_by_key(|&x| std::cmp::Reverse(x.1));
     ids

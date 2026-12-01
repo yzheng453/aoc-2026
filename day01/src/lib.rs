@@ -19,12 +19,12 @@ fn sorted_ids(input_str: &str) -> Vec<(i32, i32)> {
     ids
 }
 
-fn part1(input_str: String) -> i32 {
+pub fn part1(input_str: String) -> i32 {
     let ids = sorted_ids(&input_str);
     ids.iter().take(3).map(|pair| pair.0).product()
 }
 
-fn part2(input_str: String) -> i32 {
+pub fn part2(input_str: String) -> i32 {
     let ids = sorted_ids(&input_str);
     ids.iter().rev().take(3).map(|pair| pair.0).product()
 }

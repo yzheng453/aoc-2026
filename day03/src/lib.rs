@@ -22,8 +22,8 @@ pub fn part1(map: Map) -> u64 {
 
                 let x1 = y1 - y0 + x0;
                 if let Some(row1) = map.get(x1)
-                    && *row1.get(y0).unwrap() == Tree
-                    && *row1.get(y1).unwrap() == Tree
+                    && row1[y0] == Tree
+                    && row1[y1] == Tree
                 {
                     count += 1;
                 }

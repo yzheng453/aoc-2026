@@ -10,7 +10,7 @@ fn parse_input(input_str: &str) -> impl Iterator<Item = i32> {
 
 fn sorted_ids(input_str: &str) -> Vec<(i32, i32)> {
     let mut counts = HashMap::new();
-    for i in parse_input(&input_str) {
+    for i in parse_input(input_str) {
         counts.entry(i).and_modify(|c| *c += 1).or_insert(1);
     }
 

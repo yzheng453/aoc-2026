@@ -63,9 +63,9 @@ fn tree_positions<'a>(map: &'a Map, coord: (usize, usize)) -> TreePosition<'a> {
     TreePosition { map, coord }
 }
 
-fn is_tree(map: &Map, p: (usize, usize)) -> bool {
-    map.get(p.0)
-        .and_then(|row| row.get(p.1))
+fn is_tree(map: &Map, coord: (usize, usize)) -> bool {
+    map.get(coord.0)
+        .and_then(|row| row.get(coord.1))
         .is_some_and(|p| *p == Tree)
 }
 

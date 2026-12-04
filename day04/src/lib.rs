@@ -8,41 +8,45 @@ pub enum Color {
     V,
 }
 
-use Color::*;
+pub type Barcode = Vec<Option<Color>>;
 
-pub fn part1(barcodes: Vec<Vec<Option<Color>>>) -> u64 {
-    barcodes
-        .iter()
-        .map(|barcode| {
-            for seq in 1..=barcode.len() {
-                if (0..seq).all(|start| {
-                    let mut color = None;
-                    for i in (start..barcode.len()).step_by(seq) {
-                        color = match (color, barcode[i]) {
-                            (_, None) => color,
-                            (Some(c1), Some(c2)) => {
-                                if c1 == c2 {
-                                    Some(c2)
-                                } else {
-                                    return false;
-                                }
-                            }
-                            (None, Some(c)) => Some(c),
+fn solve_barcode(barcode: &Barcode) -> u64 {
+    for seq in 1..=barcode.len() {
+        if (0..seq).all(|start| {
+            let mut color = None;
+            for i in (start..barcode.len()).step_by(seq) {
+                color = match (color, barcode[i]) {
+                    (_, None) => color,
+                    (Some(c1), Some(c2)) => {
+                        if c1 == c2 {
+                            Some(c2)
+                        } else {
+                            return false;
                         }
                     }
-                    true
-                }) {
-                    return seq as u64;
+                    (None, Some(c)) => Some(c),
                 }
             }
-            panic!("Cannot solve {:?}", barcode)
-        })
-        .sum()
+            true
+        }) {
+            return seq as u64;
+        }
+    }
+    panic!("Cannot solve {:?}", barcode)
+}
+
+pub fn part1(barcodes: &[Barcode]) -> u64 {
+    barcodes.iter().map(solve_barcode).sum()
+}
+
+pub fn part2(barcode: &[Barcode]) -> u64 {
+    solve_barcode(&barcode.iter().flat_map(|row| row.iter().copied()).collect())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use Color::*;
     use std::fs;
     use test_case::test_case;
 
@@ -67,10 +71,17 @@ mod tests {
             .collect()
     }
 
-    #[test_case("input/sample_input", 16)]
+    #[test_case("input/sample0", 16)]
     #[test_case("input/input", 8135)]
     fn test_part_1(input_file: &str, expected: u64) {
         let input = parse_input(input_file);
-        assert_eq!(part1(input), expected);
+        assert_eq!(part1(&input), expected);
+    }
+
+    #[test_case("input/sample1", 16)]
+    #[test_case("input/input", 1782)]
+    fn test_part_2(input_file: &str, expected: u64) {
+        let input = parse_input(input_file);
+        assert_eq!(part2(&input), expected);
     }
 }

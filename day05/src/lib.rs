@@ -1,0 +1,133 @@
+use std::collections::HashSet;
+
+use regex::Regex;
+
+pub enum Operation {
+    Append(u64),
+    Multiply(u64),
+    Divide(u64),
+    Replace { from: u64, to: u64 },
+    Oct,
+    Bksp,
+}
+
+pub fn part1(ops: &[Operation]) -> u64 {
+    let mut reachable = Vec::new();
+    reachable.push(HashSet::from([0]));
+    for step in 0..3 {
+        let last = reachable.last().unwrap();
+        let mut current = last.clone();
+        for &value in last.iter() {
+            for op in ops {
+                let next_value = match *op {
+                    Operation::Append(d) => value * 10 + d,
+                    Operation::Multiply(m) => value * m,
+                    Operation::Divide(d) => value / d,
+                    Operation::Replace { from, to } => {
+                        if (from == 0) && (value == 0) {
+                            to
+                        } else {
+                            let mut old = value;
+                            let mut new = 0;
+                            let mut magnitude = 1;
+                            while old > 0 {
+                                let last_digit = old % 10;
+                                let digit = if last_digit == from { to } else { last_digit };
+                                new += magnitude * digit;
+                                magnitude *= 10;
+                                old /= 10;
+                            }
+                            new
+                        }
+                    }
+                    Operation::Oct => {
+                        let mut old = value;
+                        let mut new = 0;
+                        let mut magnitude = 1;
+                        while old > 0 {
+                            let last_oct = old % 8;
+                            new += last_oct * magnitude;
+                            magnitude *= 10;
+                            old /= 8;
+                        }
+                        new
+                    }
+                    Operation::Bksp => value / 10,
+                };
+
+                current.insert(next_value);
+            }
+        }
+        reachable.push(current);
+    }
+    reachable.last().unwrap().iter().sum()
+}
+
+pub fn part2(ops: &[Operation]) -> u64 {
+    todo!()
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::Operation::{Append, Bksp, Divide, Multiply, Oct, Replace};
+
+    use super::*;
+    use std::fs;
+    use test_case::test_case;
+
+    fn parse_input(input_file: &str) -> Vec<Operation> {
+        let re_append = Regex::new(r"\[(?<digit>\d*)\]").unwrap();
+        let re_multiply = Regex::new(r"\[\*(?<digit>\d*)\]").unwrap();
+        let re_divide = Regex::new(r"\[/(?<digit>\d*)\]").unwrap();
+        let re_replace = Regex::new(r"\[(?<from>\d*)->(?<to>\d*)\]").unwrap();
+        let re_oct = Regex::new(r"\[oct\]").unwrap();
+        let re_bksp = Regex::new(r"\[bksp\]").unwrap();
+        let str = fs::read_to_string(input_file).unwrap();
+        str.split_whitespace()
+            .map(|op_str| {
+                if let Some(caps) = re_append.captures(op_str) {
+                    return Append(caps["digit"].parse().unwrap());
+                }
+
+                if let Some(caps) = re_multiply.captures(op_str) {
+                    return Multiply(caps["digit"].parse().unwrap());
+                }
+
+                if let Some(caps) = re_divide.captures(op_str) {
+                    return Divide(caps["digit"].parse().unwrap());
+                }
+
+                if let Some(caps) = re_replace.captures(op_str) {
+                    return Replace {
+                        from: caps["from"].parse().unwrap(),
+                        to: caps["to"].parse().unwrap(),
+                    };
+                }
+
+                if re_oct.is_match(op_str) {
+                    return Oct;
+                }
+
+                if re_bksp.is_match(op_str) {
+                    return Bksp;
+                }
+
+                panic!("Unknown op_str {}", op_str)
+            })
+            .collect()
+    }
+
+    #[test_case("input/sample0", 4268)]
+    #[test_case("input/input", 19872)]
+    fn test_part_1(input_file: &str, expected: u64) {
+        let input = parse_input(input_file);
+        assert_eq!(part1(&input), expected);
+    }
+
+    #[test_case("input/sample0", 0)]
+    #[test_case("input/input", 0)]
+    fn test_part_2(input_file: &str, expected: u64) {
+        let input = parse_input(input_file);
+        assert_eq!(part2(&input), expected);
+    }
+}

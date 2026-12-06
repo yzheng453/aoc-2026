@@ -1,7 +1,5 @@
 use std::collections::{HashSet, VecDeque};
 
-use regex::Regex;
-
 pub enum Operation {
     Append(u64),
     Multiply(u64),
@@ -52,18 +50,19 @@ fn apply_op(value: u64, op: &Operation) -> u64 {
 pub fn part1(ops: &[Operation]) -> u64 {
     let mut reachable = Vec::new();
     reachable.push(HashSet::from([0]));
-    for step in 0..3 {
-        let last = reachable.last().unwrap();
-        let mut current = last.clone();
-        for &value in last.iter() {
-            for op in ops {
-                let next_value = apply_op(value, op);
-                current.insert(next_value);
+    (0..3)
+        .fold(HashSet::from([0]), |last, _step| {
+            let mut current = last.clone();
+            for &value in last.iter() {
+                for op in ops {
+                    let next_value = apply_op(value, op);
+                    current.insert(next_value);
+                }
             }
-        }
-        reachable.push(current);
-    }
-    reachable.last().unwrap().iter().sum()
+            current
+        })
+        .iter()
+        .sum()
 }
 
 pub fn part2(ops: &[Operation]) -> u64 {

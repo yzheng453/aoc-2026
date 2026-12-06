@@ -4,4 +4,6 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-test-case = "3.4.1"
+
+[dev-dependencies]
+test-case = "*"

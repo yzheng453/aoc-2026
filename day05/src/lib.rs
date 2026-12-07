@@ -90,6 +90,7 @@ mod tests {
     use crate::Operation::{Append, Bksp, Divide, Multiply, Oct, Replace};
 
     use super::*;
+    use regex::Regex;
     use std::fs;
     use test_case::test_case;
 

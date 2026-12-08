@@ -8,7 +8,7 @@ pub fn part1(input: (&str, usize, usize)) -> String {
 }
 
 pub fn part2(input: (&str, usize, usize)) -> String {
-    todo!()
+    part1((input.0, input.1 + 100000000000000, input.2))
 }
 
 fn step<'a>(k: usize, memory: &'a mut HashMap<usize, Vec<u8>>) -> &'a Vec<u8> {
@@ -90,7 +90,8 @@ mod tests {
         assert_eq!(part1(input), expected);
     }
 
-    #[test_case("input/input", "")]
+    #[test_case("input/sample", "edebcaac")]
+    #[test_case("input/input", "fkpttfvqjfkpqbqj")]
     fn test_part_2(input_file: &str, expected: &str) {
         let input_str = fs::read_to_string(input_file).unwrap();
         let input = parse_input(&input_str);

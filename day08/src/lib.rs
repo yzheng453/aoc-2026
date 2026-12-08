@@ -11,9 +11,9 @@ pub fn part2(input: (&str, usize, usize)) -> String {
     part1((input.0, input.1 + 100000000000000, input.2))
 }
 
-fn step<'a>(k: usize, memory: &'a mut HashMap<usize, Vec<u8>>) -> &'a Vec<u8> {
-    if memory.contains_key(&k) {
-        return &memory[&k];
+fn step(k: usize, memory: &mut HashMap<usize, Vec<u8>>) -> &Vec<u8> {
+    if let Some(step) = memory.get(&k) {
+        return step;
     }
     let step = solve(k - 1, k, memory).into_iter().rev().collect();
     memory.insert(k, step);

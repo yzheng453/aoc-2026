@@ -3,3 +3,9 @@ resolver = "3"
 members = [
     "day*", 
 ]
+    
+[profile.dev]
+debug = 2
+
+[profile.test]
+debug = 2

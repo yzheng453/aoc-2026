@@ -1,4 +1,7 @@
-use std::collections::{HashMap, VecDeque};
+use std::{
+    cmp::Ordering,
+    collections::{BinaryHeap, HashMap, VecDeque},
+};
 
 pub type Input = Vec<Region>;
 pub type Output = u64;
@@ -31,39 +34,73 @@ pub fn part1(input: Input) -> Output {
                 })
             });
 
-            robots
-                .map(|robot| {
-                    let mut queue = VecDeque::new();
-                    queue.push_back(robot);
-                    let mut dist: HashMap<(usize, usize), u64> = HashMap::new();
-                    dist.insert(robot, 0);
-                    while let Some(position) = queue.pop_front() {
-                        let current_d = dist[&position];
-                        for direction in DIRECTIONS {
-                            if let Ok(x) = usize::try_from(position.0 as i64 + direction.0)
-                                && let Ok(y) = usize::try_from(position.1 as i64 + direction.1)
-                                && let Some(tile) = region.map.get(x).and_then(|row| row.get(y))
-                            {
-                                match tile {
-                                    Tile::Path => {
-                                        dist.entry((x, y)).or_insert_with(|| {
-                                            queue.push_back((x, y));
-                                            current_d + 1
-                                        });
-                                    }
-                                    Tile::Crystal | Tile::Robot => {}
-                                    Tile::Shelter => {
-                                        return current_d + 1;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    panic!()
-                })
-                .sum::<u64>()
+            let dist = dist_from_shelter(&region.map);
+
+            robots.map(|robot| dist[&robot]).sum::<u64>()
         })
         .product()
+}
+
+fn dist_from_shelter(map: &[Vec<Tile>]) -> HashMap<(usize, usize), u64> {
+    let shelters: VecDeque<_> = map
+        .iter()
+        .enumerate()
+        .flat_map(|(x, row)| {
+            row.iter().enumerate().filter_map(move |(y, tile)| {
+                if *tile == Tile::Shelter {
+                    Some((x, y))
+                } else {
+                    None
+                }
+            })
+        })
+        .collect();
+    let mut dist: HashMap<(usize, usize), u64> = HashMap::new();
+    shelters.iter().for_each(|shelter| {
+        dist.insert(*shelter, 0);
+    });
+    let mut queue = shelters;
+    while let Some(position) = queue.pop_front() {
+        let current_d = dist[&position];
+        for direction in DIRECTIONS {
+            if let Ok(x) = usize::try_from(position.0 as i64 + direction.0)
+                && let Ok(y) = usize::try_from(position.1 as i64 + direction.1)
+                && let Some(tile) = map.get(x).and_then(|row| row.get(y))
+            {
+                match tile {
+                    Tile::Path | Tile::Robot | Tile::Shelter => {
+                        dist.entry((x, y)).or_insert_with(|| {
+                            queue.push_back((x, y));
+                            current_d + 1
+                        });
+                    }
+                    Tile::Crystal => {}
+                }
+            }
+        }
+    }
+    dist
+}
+
+#[derive(PartialEq, Eq)]
+struct State {
+    f_score: u64,
+    positions: Vec<(usize, usize)>,
+}
+
+impl Ord for State {
+    fn cmp(&self, other: &Self) -> Ordering {
+        other
+            .f_score
+            .cmp(&self.f_score)
+            .then(self.positions.cmp(&other.positions))
+    }
+}
+
+impl PartialOrd for State {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
 }
 
 pub fn part2(input: Input) -> Output {
@@ -85,12 +122,19 @@ pub fn part2(input: Input) -> Output {
                 })
                 .collect();
 
-            let mut queue = VecDeque::new();
-            queue.push_back(robots.clone());
-            let mut dist: HashMap<_, u64> = HashMap::new();
-            dist.insert(robots, 0);
-            while let Some(positions) = queue.pop_front() {
-                let current_d = dist[&positions];
+            let dist_s = dist_from_shelter(&region.map);
+
+            let mut queue = BinaryHeap::new();
+            queue.push(State {
+                f_score: robots.iter().map(|p| dist_s[p]).max().unwrap(),
+                positions: robots.clone(),
+            });
+            let mut dist: HashMap<_, (u64, Vec<(usize, usize)>)> = HashMap::new();
+            dist.insert(robots, (0, Vec::new()));
+            while let Some(state) = queue.pop() {
+                let positions = state.positions;
+                let (current_d, _) = dist[&positions];
+
                 for direction in DIRECTIONS {
                     let new_positions: Vec<_> = positions
                         .iter()
@@ -108,16 +152,35 @@ pub fn part2(input: Input) -> Output {
                             }
                         })
                         .collect();
+
                     if new_positions
                         .iter()
                         .all(|position| region.map[position.0][position.1] == Tile::Shelter)
                     {
+                        println!("{}", current_d + 1);
+                        let mut ps = &positions;
+                        while !ps.is_empty() {
+                            println!(
+                                "d {:?}, {:?}",
+                                ps.iter().map(|p| dist_s[p]).collect::<Vec<u64>>(),
+                                ps
+                            );
+                            ps = &dist[ps].1;
+                        }
                         return current_d + 1;
                     }
-                    dist.entry(new_positions.clone()).or_insert_with(|| {
-                        queue.push_back(new_positions);
-                        current_d + 1
-                    });
+
+                    if dist
+                        .get(&new_positions)
+                        .is_none_or(|(d, _)| *d > current_d + 1)
+                    {
+                        let new_max_d = new_positions.iter().map(|p| dist_s[p]).max().unwrap();
+                        dist.insert(new_positions.clone(), (current_d + 1, positions.clone()));
+                        queue.push(State {
+                            f_score: current_d + 1 + new_max_d,
+                            positions: new_positions,
+                        });
+                    }
                 }
             }
             panic!()
@@ -131,7 +194,7 @@ mod tests {
     use std::fs;
     use test_case::test_case;
 
-    fn parse_input<'a>(input_file: &'a str) -> Input {
+    fn parse_input(input_file: &str) -> Input {
         let (mut regions, map) =
             input_file
                 .lines()
@@ -167,7 +230,7 @@ mod tests {
     }
 
     #[test_case("input/sample", 11424)]
-    #[test_case("input/input", 0)]
+    #[test_case("input/input", 1120801500)]
     fn test_part_2(input_file: &str, expected: Output) {
         let input_str = fs::read_to_string(input_file).unwrap();
         let input = parse_input(&input_str);

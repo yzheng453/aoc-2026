@@ -67,7 +67,62 @@ pub fn part1(input: Input) -> Output {
 }
 
 pub fn part2(input: Input) -> Output {
-    todo!()
+    input
+        .iter()
+        .map(|region| {
+            let robots: Vec<_> = region
+                .map
+                .iter()
+                .enumerate()
+                .flat_map(|(x, row)| {
+                    row.iter().enumerate().filter_map(move |(y, tile)| {
+                        if *tile == Tile::Robot {
+                            Some((x, y))
+                        } else {
+                            None
+                        }
+                    })
+                })
+                .collect();
+
+            let mut queue = VecDeque::new();
+            queue.push_back(robots.clone());
+            let mut dist: HashMap<_, u64> = HashMap::new();
+            dist.insert(robots, 0);
+            while let Some(positions) = queue.pop_front() {
+                let current_d = dist[&positions];
+                for direction in DIRECTIONS {
+                    let new_positions: Vec<_> = positions
+                        .iter()
+                        .map(|&position| {
+                            if let Ok(x) = usize::try_from(position.0 as i64 + direction.0)
+                                && let Ok(y) = usize::try_from(position.1 as i64 + direction.1)
+                                && let Some(tile) = region.map.get(x).and_then(|row| row.get(y))
+                            {
+                                match tile {
+                                    Tile::Path | Tile::Robot | Tile::Shelter => (x, y),
+                                    Tile::Crystal => position,
+                                }
+                            } else {
+                                position
+                            }
+                        })
+                        .collect();
+                    if new_positions
+                        .iter()
+                        .all(|position| region.map[position.0][position.1] == Tile::Shelter)
+                    {
+                        return current_d + 1;
+                    }
+                    dist.entry(new_positions.clone()).or_insert_with(|| {
+                        queue.push_back(new_positions);
+                        current_d + 1
+                    });
+                }
+            }
+            panic!()
+        })
+        .product()
 }
 
 #[cfg(test)]
@@ -111,7 +166,7 @@ mod tests {
         assert_eq!(part1(input), expected);
     }
 
-    #[test_case("input/sample", 0)]
+    #[test_case("input/sample", 11424)]
     #[test_case("input/input", 0)]
     fn test_part_2(input_file: &str, expected: Output) {
         let input_str = fs::read_to_string(input_file).unwrap();

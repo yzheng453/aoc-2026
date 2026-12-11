@@ -3,69 +3,159 @@ use std::collections::HashSet;
 pub type Input = Vec<(Instruction, Option<Condition>)>;
 pub type Output = i64;
 
+#[derive(Clone, Copy)]
 pub enum Instruction {
     Add(i64),
     Sub(i64),
 }
 
+#[derive(Clone, Copy)]
 pub enum Condition {
     Gt(i64),
     Lt(i64),
 }
 
 pub fn part1(input: Input) -> Output {
-    input
-        .iter()
-        .fold(2026, |acc, (instruction, condition)| match condition {
-            Some(Condition::Lt(value)) if acc >= *value => acc,
-            Some(Condition::Gt(value)) if acc <= *value => acc,
-            _ => match instruction {
-                Instruction::Add(op) => acc + *op,
-                Instruction::Sub(op) => *op - acc,
-            },
-        })
+    input.iter().fold(2026, apply_instruction)
+}
+
+fn apply_instruction(acc: i64, (instruction, condition): &(Instruction, Option<Condition>)) -> i64 {
+    match condition {
+        Some(Condition::Lt(value)) if acc >= *value => acc,
+        Some(Condition::Gt(value)) if acc <= *value => acc,
+        _ => match instruction {
+            Instruction::Add(op) => acc + *op,
+            Instruction::Sub(op) => *op - acc,
+        },
+    }
+}
+
+fn check_instruction(from: &[i64], to: &[i64], i: &(Instruction, Option<Condition>)) -> bool {
+    let to: HashSet<_> = to.iter().cloned().collect::<HashSet<_>>();
+    from.iter().all(|&a| {
+        let after = apply_instruction(a, i);
+        if !to.contains(&after) {
+            println!("{}", a);
+            false
+        } else {
+            true
+        }
+    })
 }
 
 pub fn part2(input: Input) -> Output {
     input
         .iter()
         .rev()
-        .fold(
-            HashSet::from([2026 as i64]),
-            |accs, (instruction, condition)| {
-                let mut prev_accs = HashSet::new();
-                for acc in accs {
-                    let prev_acc = match instruction {
-                        Instruction::Add(op) => acc - *op,
-                        Instruction::Sub(op) => *op - acc,
+        .fold(Vec::from([2026_i64]), |accs, (instruction, condition)| {
+            println!("{}", accs.len());
+            match condition {
+                Some(Condition::Lt(value)) => {
+                    let s1 = &accs[accs.partition_point(|acc| *acc < *value)..];
+                    let s2: Vec<i64> = match instruction {
+                        Instruction::Add(op) => accs
+                            [..accs.partition_point(|acc| *acc - *op < *value)]
+                            .iter()
+                            .map(|acc| *acc - *op)
+                            .collect(),
+                        Instruction::Sub(op) => accs
+                            [accs.partition_point(|acc| *op - *acc >= *value)..]
+                            .iter()
+                            .rev()
+                            .map(|acc| *op - *acc)
+                            .collect(),
                     };
 
-                    match condition {
-                        Some(Condition::Lt(value)) => {
-                            if prev_acc < *value {
-                                prev_accs.insert(prev_acc);
-                            }
-                            if acc >= *value {
-                                prev_accs.insert(acc);
-                            }
+                    let mut result: Vec<i64> = Vec::with_capacity(s1.len() + s2.len());
+
+                    let mut i = 0;
+                    let mut j = 0;
+                    while (i < s1.len()) && (j < s2.len()) {
+                        if s1[i] < s2[j] {
+                            result.push(s1[i]);
+                            i += 1;
+                        } else if s1[i] > s2[j] {
+                            result.push(s2[j]);
+                            j += 1;
+                        } else {
+                            result.push(s1[i]);
+                            i += 1;
+                            j += 1;
                         }
-                        Some(Condition::Gt(value)) => {
-                            if prev_acc > *value {
-                                prev_accs.insert(prev_acc);
-                            }
-                            if acc <= *value {
-                                prev_accs.insert(acc);
-                            }
-                        }
-                        None => {
-                            prev_accs.insert(prev_acc);
-                        }
-                    };
+                    }
+
+                    while i < s1.len() {
+                        result.push(s1[i]);
+                        i += 1;
+                    }
+
+                    while j < s2.len() {
+                        result.push(s2[j]);
+                        j += 1;
+                    }
+                    debug_assert!(check_instruction(
+                        &result,
+                        &accs,
+                        &(*instruction, *condition)
+                    ));
+                    result
                 }
-                println!("{}", prev_accs.len());
-                prev_accs
-            },
-        )
+                Some(Condition::Gt(value)) => {
+                    let s1 = &accs[..accs.partition_point(|acc| *acc <= *value)];
+                    let s2: Vec<i64> = match instruction {
+                        Instruction::Add(op) => accs
+                            [accs.partition_point(|acc| *acc - *op <= *value)..]
+                            .iter()
+                            .map(|acc| *acc - *op)
+                            .collect(),
+                        Instruction::Sub(op) => accs
+                            [..accs.partition_point(|acc| *op - *acc > *value)]
+                            .iter()
+                            .rev()
+                            .map(|acc| *op - *acc)
+                            .collect(),
+                    };
+
+                    let mut result: Vec<i64> = Vec::with_capacity(s1.len() + s2.len());
+
+                    let mut i = 0;
+                    let mut j = 0;
+                    while (i < s1.len()) && (j < s2.len()) {
+                        if s1[i] < s2[j] {
+                            result.push(s1[i]);
+                            i += 1;
+                        } else if s1[i] > s2[j] {
+                            result.push(s2[j]);
+                            j += 1;
+                        } else {
+                            result.push(s1[i]);
+                            i += 1;
+                            j += 1;
+                        }
+                    }
+
+                    while i < s1.len() {
+                        result.push(s1[i]);
+                        i += 1;
+                    }
+
+                    while j < s2.len() {
+                        result.push(s2[j]);
+                        j += 1;
+                    }
+                    debug_assert!(check_instruction(
+                        &result,
+                        &accs,
+                        &(*instruction, *condition)
+                    ));
+                    result
+                }
+                None => match instruction {
+                    Instruction::Add(op) => accs.iter().map(|acc| *acc - *op).collect(),
+                    Instruction::Sub(op) => accs.iter().rev().map(|acc| *op - *acc).collect(),
+                },
+            }
+        })
         .len() as i64
 }
 

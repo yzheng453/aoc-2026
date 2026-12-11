@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 pub type Input = Vec<(Instruction, Option<Condition>)>;
 pub type Output = i64;
 
@@ -25,7 +27,46 @@ pub fn part1(input: Input) -> Output {
 }
 
 pub fn part2(input: Input) -> Output {
-    todo!()
+    input
+        .iter()
+        .rev()
+        .fold(
+            HashSet::from([2026 as i64]),
+            |accs, (instruction, condition)| {
+                let mut prev_accs = HashSet::new();
+                for acc in accs {
+                    let prev_acc = match instruction {
+                        Instruction::Add(op) => acc - *op,
+                        Instruction::Sub(op) => *op - acc,
+                    };
+
+                    match condition {
+                        Some(Condition::Lt(value)) => {
+                            if prev_acc < *value {
+                                prev_accs.insert(prev_acc);
+                            }
+                            if acc >= *value {
+                                prev_accs.insert(acc);
+                            }
+                        }
+                        Some(Condition::Gt(value)) => {
+                            if prev_acc > *value {
+                                prev_accs.insert(prev_acc);
+                            }
+                            if acc <= *value {
+                                prev_accs.insert(acc);
+                            }
+                        }
+                        None => {
+                            prev_accs.insert(prev_acc);
+                        }
+                    };
+                }
+                println!("{}", prev_accs.len());
+                prev_accs
+            },
+        )
+        .len() as i64
 }
 
 #[cfg(test)]
@@ -71,7 +112,7 @@ mod tests {
         assert_eq!(part1(input), expected);
     }
 
-    #[test_case("input/sample", 0)]
+    #[test_case("input/sample", 40)]
     #[test_case("input/input", 0)]
     fn test_part_2(input_file: &str, expected: Output) {
         let input_str = fs::read_to_string(input_file).unwrap();

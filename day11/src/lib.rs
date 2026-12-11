@@ -1,5 +1,3 @@
-use std::collections::HashSet;
-
 pub type Input = Vec<(Instruction, Option<Condition>)>;
 pub type Output = i64;
 
@@ -30,133 +28,105 @@ fn apply_instruction(acc: i64, (instruction, condition): &(Instruction, Option<C
     }
 }
 
-fn check_instruction(from: &[i64], to: &[i64], i: &(Instruction, Option<Condition>)) -> bool {
-    let to: HashSet<_> = to.iter().cloned().collect::<HashSet<_>>();
-    from.iter().all(|&a| {
-        let after = apply_instruction(a, i);
-        if !to.contains(&after) {
-            println!("{}", a);
-            false
-        } else {
-            true
-        }
-    })
+fn ge((l, r): (i64, i64), v: i64) -> Option<(i64, i64)> {
+    if v <= l {
+        Some((l, r))
+    } else if (l < v) && (v < r) {
+        Some((v, r))
+    } else {
+        None
+    }
+}
+
+fn gt((l, r): (i64, i64), v: i64) -> Option<(i64, i64)> {
+    ge((l, r), v + 1)
+}
+
+fn lt((l, r): (i64, i64), v: i64) -> Option<(i64, i64)> {
+    if v >= r {
+        Some((l, r))
+    } else if (l < v) && (v < r) {
+        Some((l, v))
+    } else {
+        None
+    }
+}
+
+fn le((l, r): (i64, i64), v: i64) -> Option<(i64, i64)> {
+    lt((l, r), v + 1)
 }
 
 pub fn part2(input: Input) -> Output {
     input
         .iter()
         .rev()
-        .fold(Vec::from([2026_i64]), |accs, (instruction, condition)| {
-            println!("{}", accs.len());
-            match condition {
-                Some(Condition::Lt(value)) => {
-                    let s1 = &accs[accs.partition_point(|acc| *acc < *value)..];
-                    let s2: Vec<i64> = match instruction {
-                        Instruction::Add(op) => accs
-                            [..accs.partition_point(|acc| *acc - *op < *value)]
-                            .iter()
-                            .map(|acc| *acc - *op)
-                            .collect(),
-                        Instruction::Sub(op) => accs
-                            [accs.partition_point(|acc| *op - *acc >= *value)..]
-                            .iter()
-                            .rev()
-                            .map(|acc| *op - *acc)
-                            .collect(),
-                    };
-
-                    let mut result: Vec<i64> = Vec::with_capacity(s1.len() + s2.len());
-
-                    let mut i = 0;
-                    let mut j = 0;
-                    while (i < s1.len()) && (j < s2.len()) {
-                        if s1[i] < s2[j] {
-                            result.push(s1[i]);
-                            i += 1;
-                        } else if s1[i] > s2[j] {
-                            result.push(s2[j]);
-                            j += 1;
-                        } else {
-                            result.push(s1[i]);
-                            i += 1;
-                            j += 1;
+        .fold(
+            Vec::from([(2026_i64, 2027_i64)]),
+            |intervals, (instruction, condition)| {
+                let mut new_intervals: Vec<(i64, i64)> = Vec::new();
+                for (l, r) in intervals {
+                    match condition {
+                        Some(Condition::Lt(value)) => {
+                            let pass_through = ge((l, r), *value);
+                            if let Some(i) = pass_through {
+                                new_intervals.push(i);
+                            }
+                            let operated = match instruction {
+                                Instruction::Add(operand) => {
+                                    lt((l - *operand, r - *operand), *value)
+                                }
+                                Instruction::Sub(operand) => {
+                                    lt((*operand - r + 1, *operand - l + 1), *value)
+                                }
+                            };
+                            if let Some(i) = operated {
+                                new_intervals.push(i);
+                            }
                         }
-                    }
-
-                    while i < s1.len() {
-                        result.push(s1[i]);
-                        i += 1;
-                    }
-
-                    while j < s2.len() {
-                        result.push(s2[j]);
-                        j += 1;
-                    }
-                    debug_assert!(check_instruction(
-                        &result,
-                        &accs,
-                        &(*instruction, *condition)
-                    ));
-                    result
-                }
-                Some(Condition::Gt(value)) => {
-                    let s1 = &accs[..accs.partition_point(|acc| *acc <= *value)];
-                    let s2: Vec<i64> = match instruction {
-                        Instruction::Add(op) => accs
-                            [accs.partition_point(|acc| *acc - *op <= *value)..]
-                            .iter()
-                            .map(|acc| *acc - *op)
-                            .collect(),
-                        Instruction::Sub(op) => accs
-                            [..accs.partition_point(|acc| *op - *acc > *value)]
-                            .iter()
-                            .rev()
-                            .map(|acc| *op - *acc)
-                            .collect(),
-                    };
-
-                    let mut result: Vec<i64> = Vec::with_capacity(s1.len() + s2.len());
-
-                    let mut i = 0;
-                    let mut j = 0;
-                    while (i < s1.len()) && (j < s2.len()) {
-                        if s1[i] < s2[j] {
-                            result.push(s1[i]);
-                            i += 1;
-                        } else if s1[i] > s2[j] {
-                            result.push(s2[j]);
-                            j += 1;
-                        } else {
-                            result.push(s1[i]);
-                            i += 1;
-                            j += 1;
+                        Some(Condition::Gt(value)) => {
+                            let pass_through = le((l, r), *value);
+                            if let Some(i) = pass_through {
+                                new_intervals.push(i);
+                            }
+                            let operated = match instruction {
+                                Instruction::Add(operand) => {
+                                    gt((l - *operand, r - *operand), *value)
+                                }
+                                Instruction::Sub(operand) => {
+                                    gt((*operand - r + 1, *operand - l + 1), *value)
+                                }
+                            };
+                            if let Some(i) = operated {
+                                new_intervals.push(i);
+                            }
                         }
-                    }
-
-                    while i < s1.len() {
-                        result.push(s1[i]);
-                        i += 1;
-                    }
-
-                    while j < s2.len() {
-                        result.push(s2[j]);
-                        j += 1;
-                    }
-                    debug_assert!(check_instruction(
-                        &result,
-                        &accs,
-                        &(*instruction, *condition)
-                    ));
-                    result
+                        None => match instruction {
+                            Instruction::Add(operand) => {
+                                new_intervals.push((l - *operand, r - *operand));
+                            }
+                            Instruction::Sub(operand) => {
+                                new_intervals.push((*operand - r + 1, *operand - l + 1))
+                            }
+                        },
+                    };
                 }
-                None => match instruction {
-                    Instruction::Add(op) => accs.iter().map(|acc| *acc - *op).collect(),
-                    Instruction::Sub(op) => accs.iter().rev().map(|acc| *op - *acc).collect(),
-                },
-            }
-        })
-        .len() as i64
+                new_intervals.sort();
+                let mut result: Vec<(i64, i64)> = Vec::with_capacity(new_intervals.len());
+                for (l, r) in new_intervals {
+                    if let Some((ll, lr)) = result.last()
+                        && *lr >= l
+                    {
+                        *result.last_mut().unwrap() = (*ll, r.max(*lr));
+                    } else {
+                        result.push((l, r));
+                    }
+                }
+                result
+            },
+        )
+        .iter()
+        .map(|&(l, r)| r - l)
+        .sum()
 }
 
 #[cfg(test)]
@@ -203,7 +173,7 @@ mod tests {
     }
 
     #[test_case("input/sample", 40)]
-    #[test_case("input/input", 0)]
+    #[test_case("input/input", 217035305109676)]
     fn test_part_2(input_file: &str, expected: Output) {
         let input_str = fs::read_to_string(input_file).unwrap();
         let input = parse_input(&input_str);

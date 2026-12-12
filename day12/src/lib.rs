@@ -127,11 +127,19 @@ fn solve(last: &HashMap<u8, SubProblem>, power: usize, room: &[Vec<u8>]) -> SubP
             .collect(),
     );
 
-    for (&edge, cs) in openings.iter() {
+    for (&_, cs) in openings.iter() {
         for &c in cs.iter() {
-            dist.insert(c, dijk(c, last, power, room));
+            let d = dijk(c, last, power, room);
+            if !d.is_empty() {
+                dist.insert(c, dijk(c, last, power, room));
+            }
         }
     }
+
+    openings = openings
+        .into_iter()
+        .map(|(e, m)| (e, m.into_iter().filter(|c| dist.contains_key(c)).collect()))
+        .collect();
 
     SubProblem { openings, dist }
 }
@@ -255,10 +263,15 @@ fn build_mundane_dist(rooms: &Input) -> HashMap<u8, SubProblem> {
                 })
                 .collect(),
         );
-        let dist = openings
-            .iter()
-            .flat_map(|(e, cs)| cs.iter())
+        let dist: HashMap<(usize, usize), HashMap<(usize, usize), u64>> = openings
+            .values()
+            .flat_map(|cs| cs.iter())
             .map(|&o| (o, bfs(o, map)))
+            .filter(|(_, map)| !map.is_empty())
+            .collect();
+        openings = openings
+            .into_iter()
+            .map(|(e, m)| (e, m.into_iter().filter(|c| dist.contains_key(c)).collect()))
             .collect();
         result.insert(name, SubProblem { openings, dist });
     }
@@ -293,10 +306,6 @@ fn bfs(start: Coord, map: &[Vec<Space>]) -> HashMap<Coord, u64> {
         .filter(|(c, _)| c.0 == 0 || c.1 == 0 || c.0 == map.len() - 1 || c.1 == map.len() - 1)
         .filter(|&(c, _)| c != start)
         .collect()
-}
-
-pub fn part2(input: Input) -> Output {
-    todo!()
 }
 
 #[cfg(test)]
@@ -344,7 +353,7 @@ mod tests {
     }
 
     #[test_case("input/sample", 19472200)]
-    #[test_case("input/input", 0)]
+    #[test_case("input/input", 856517188256424)]
     fn test_part_1(input_file: &str, expected: Output) {
         let input_str = fs::read_to_string(input_file).unwrap();
         let input = parse_input(&input_str);
